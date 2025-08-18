@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Gemini Screen Share — Phone Only</title>
+  <style>
+    :root{
+      --bg1:#0b0f1a; --bg2:#0a0d14; --card:#0f1625; --muted:#93a1b1; --acc:#6aa3ff; --acc2:#7c5cff; --ok:#27c93f; --warn:#ffbd2e; --err:#ff5f56;
+    }
+    html,body{height:100%}
+    body{
+      margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial, sans-serif;
+      background: radial-gradient(1200px 800px at 80% -10%, rgba(124,92,255,.18), transparent),
+                  radial-gradient(1000px 800px at -10% 110%, rgba(106,163,255,.18), transparent),
+                  linear-gradient(180deg, var(--bg1), var(--bg2));
+      color:#eaeef5;
+    }
+    .wrap{max-width:920px; margin:0 auto; padding:24px;}
+    .hero{display:flex; align-items:center; gap:14px;}
+    .logo{width:42px; height:42px; border-radius:12px; background: linear-gradient(135deg, var(--acc), var(--acc2)); box-shadow:0 10px 30px rgba(106,163,255,.35)}
+    h1{font-size:1.4rem; margin:0}
+    .card{
+      margin-top:16px; background:rgba(15,22,37,.8); backdrop-filter: blur(12px);
+      border:1px solid rgba(255,255,255,.08); border-radius:20px; padding:16px; box-shadow: 0 12px 40px rgba(0,0,0,.35);
+      animation: pop .4s ease;
+    }
+    @keyframes pop{from{transform:translateY(6px); opacity:.0} to{transform:none; opacity:1}}
+    .row{display:flex; flex-wrap:wrap; gap:10px; align-items:center}
+    .btn{appearance:none; border:none; border-radius:14px; padding:12px 16px; font-weight:700; color:#081128; background:linear-gradient(135deg, var(--acc), var(--acc2));
+      box-shadow:0 8px 24px rgba(106,163,255,.35); transform: translateZ(0); transition: transform .08s ease, box-shadow .2s ease;}
+    .btn:active{transform: translateY(1px); box-shadow:0 4px 16px rgba(106,163,255,.25)}
+    .btn.ghost{background: rgba(255,255,255,.06); color:#eaeef5; box-shadow: none; border:1px solid rgba(255,255,255,.08)}
+    .pill{border-radius:999px; padding:8px 12px; background: rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.08); font-size:.9rem;}
+    .field{flex:1; min-width:180px; display:flex; gap:8px; align-items:center; background: rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.08);
+      border-radius:12px; padding:10px}
+    .field input{flex:1; background:transparent; border:none; color:#eaeef5; outline:none; font-size:1rem}
+    .hint{color:var(--muted); font-size:.9rem}
+    .video{width:100%; max-height:54vh; object-fit:contain; background:#06080e; border:1px solid rgba(255,255,255,.08); border-radius:16px}
+    .logs{white-space:pre-wrap; max-height:24vh; overflow:auto; background:#0b0f1a; border:1px solid rgba(255,255,255,.08); border-radius:12px; padding:10px}
+    .ok{color:var(--ok)} .warn{color:var(--warn)} .err{color:var(--err)}
+    .grid{display:grid; grid-template-columns:1fr; gap:12px}
+    @media(min-width:800px){.grid{grid-template-columns: 1.2fr .8fr}}
+    .slider{accent-color: var(--acc)}
+    .badge{display:inline-block; padding:6px 10px; border-radius:999px; background:rgba(124,92,255,.12); border:1px solid rgba(124,92,255,.4); font-size:.85rem}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <div class="logo"></div>
+      <div>
+        <h1>Gemini Screen Share — Phone‑Only</h1>
+        <div class="hint">Share your screen + speak to Gemini. Model replies are read out loud. <span class="badge">No installs</span></div>
+      </div>
+    </div>
+
+    <!-- API key -->
+    <div class="card">
+      <div class="row">
+        <div class="field" style="flex:2">
+          <input id="apiKey" type="password" placeholder="Paste your Gemini API key (saved on device)" />
+          <button class="btn ghost" id="saveKey">Save</button>
+        </div>
+        <button class="btn ghost" id="clearKey">Clear</button>
+        <span class="hint">Your key is stored in your browser only (localStorage). Keep this link private.</span>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <div class="row">
+            <button class="btn" id="btnShare">Start Screen Share</button>
+            <button class="btn ghost" id="btnStopShare">Stop Share</button>
+          </div>
+          <div class="row">
+            <span class="pill">FPS <input id="fps" class="slider" type="range" min="0.2" max="2" step="0.2" value="1"> <span id="fpsVal">1</span></span>
+            <span class="pill">Quality <input id="jpgq" class="slider" type="range" min="0.4" max="0.95" step="0.05" value="0.7"> <span id="qVal">0.70</span></span>
+          </div>
+        </div>
+        <video id="screenVideo" class="video" autoplay playsinline muted></video>
+        <canvas id="canvas" width="720" height="1280" style="display:none"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <div class="field">
+            <input id="textPrompt" placeholder="Type to ask Gemini… e.g., 'Explain what is on my screen'" />
+            <button class="btn ghost" id="sendText">Send</button>
+          </div>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn" id="holdTalk" style="flex:1">🎙️ Hold to Talk</button>
+          <button class="btn ghost" id="stopTTS">🔇 Stop Voice</button>
+        </div>
+        <div class="hint" style="margin-top:8px">Press & hold to record your voice (max ~15s). We'll send your audio + current screen snapshot to Gemini. Response will speak aloud.</div>
+        <div id="logs" class="logs" style="margin-top:10px"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="hint"><strong>Note:</strong> This single-file app runs completely in your browser. Your API key is used from your phone only. For safety, don’t share your hosted link publicly. You can make your repository private.</div>
+    </div>
+  </div>
+
+<script>
+// ====== Simple utilities ======
+const el = (id)=>document.getElementById(id);
+const logBox = el('logs');
+function log(msg, cls=''){ const ln = document.createElement('div'); ln.textContent = msg; if(cls) ln.className = cls; logBox.appendChild(ln); logBox.scrollTop = logBox.scrollHeight; }
+function b64FromUint8(u8){ let bin=''; for(let i=0;i<u8.length;i++) bin+=String.fromCharCode(u8[i]); return btoa(bin); }
+
+// ====== API Key storage ======
+const KEY_NAME = 'GEMINI_API_KEY_LOCAL';
+function loadKey(){ const k = localStorage.getItem(KEY_NAME)||''; el('apiKey').value = k; return k; }
+function saveKey(){ const v = el('apiKey').value.trim(); if(!v){ alert('Paste your API key first'); return; } localStorage.setItem(KEY_NAME, v); log('API key saved ✅','ok'); }
+function clearKey(){ localStorage.removeItem(KEY_NAME); el('apiKey').value=''; log('API key cleared.','warn'); }
+
+// ====== Screen Share (periodic snapshots) ======
+let screenStream=null; let sendingFrames=false; let lastFrameB64=null;
+async function startScreen(){
+  try{
+    if(!navigator.mediaDevices?.getDisplayMedia){ alert('Screen share not supported in this browser. Use latest Chrome/Safari.'); return; }
+    screenStream = await navigator.mediaDevices.getDisplayMedia({ video:{ frameRate: 30 }, audio:false });
+    el('screenVideo').srcObject = screenStream; sendingFrames=true; pumpFrames();
+    log('Screen sharing started.','ok');
+  }catch(e){ log('Screen share error: '+e.message,'err'); }
+}
+function stopScreen(){ sendingFrames=false; if(screenStream){ screenStream.getTracks().forEach(t=>t.stop()); screenStream=null; el('screenVideo').srcObject=null; } log('Screen share stopped.','warn'); }
+async function pumpFrames(){
+  const canvas=el('canvas'); const ctx=canvas.getContext('2d',{alpha:false}); const video=el('screenVideo');
+  const fpsEl=el('fps'); const fpsVal=el('fpsVal'); const qEl=el('jpgq'); const qVal=el('qVal');
+  const tick=async()=>{
+    if(!sendingFrames) return;
+    try{
+      const w=Math.min(1024, video.videoWidth||canvas.width||720);
+      const h=Math.min(1024, video.videoHeight||canvas.height||1280);
+      canvas.width=w; canvas.height=h; ctx.drawImage(video,0,0,w,h);
+      const quality=parseFloat(qEl.value); qVal.textContent=quality.toFixed(2);
+      const blob=await new Promise(res=>canvas.toBlob(res,'image/jpeg',quality));
+      const arr=new Uint8Array(await blob.arrayBuffer());
+      lastFrameB64=b64FromUint8(arr);
+    }catch(e){ log('Frame error: '+e.message,'err'); }
+    const fps=parseFloat(fpsEl.value)||1; fpsVal.textContent=fps;
+    setTimeout(tick, 1000/fps);
+  }; tick();
+}
+
+// ====== Voice capture (hold-to-talk) → WAV (mono 16k) ======
+let mediaStream=null, mediaRec=null, audioCtx=null, procNode=null, inputNode=null, chunks=[];
+let wavB64=null; // last recorded wav
+function downsampleFloat32(buffer, inRate, outRate){ const ratio=inRate/outRate; const outLen=Math.floor(buffer.length/ratio); const out=new Float32Array(outLen); for(let i=0;i<outLen;i++){ const start=Math.floor(i*ratio), end=Math.floor((i+1)*ratio); let sum=0; for(let j=start;j<end;j++) sum+=buffer[j]; out[i]=sum/Math.max(1,end-start);} return out; }
+function floatTo16PCM(float32){ const out=new Int16Array(float32.length); for(let i=0;i<float32.length;i++){ let s=Math.max(-1,Math.min(1,float32[i])); out[i]= s<0? s*0x8000 : s*0x7fff; } return out; }
+function encodeWAV(pcm16, sampleRate){ const bytesPerSample=2; const blockAlign=1*bytesPerSample; const buffer=new ArrayBuffer(44+pcm16.length*2); const view=new DataView(buffer); function wStr(off,str){ for(let i=0;i<str.length;i++) view.setUint8(off+i, str.charCodeAt(i)); }
+  let o=0; wStr(o,'RIFF'); o+=4; view.setUint32(o,36+pcm16.length*2,true); o+=4; wStr(o,'WAVE'); o+=4; wStr(o,'fmt '); o+=4; view.setUint32(o,16,true); o+=4; view.setUint16(o,1,true); o+=2; view.setUint16(o,1,true); o+=2; view.setUint32(o,sampleRate,true); o+=4; view.setUint32(o,sampleRate*blockAlign,true); o+=4; view.setUint16(o,blockAlign,true); o+=2; view.setUint16(o,16,true); o+=2; wStr(o,'data'); o+=4; view.setUint32(o,pcm16.length*2,true); o+=4; new Int16Array(buffer,44).set(pcm16); return new Uint8Array(buffer); }
+
+async function startHold(){
+  try{
+    wavB64=null; chunks=[]; audioCtx = new (window.AudioContext||window.webkitAudioContext)({sampleRate:48000});
+    mediaStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    const src = audioCtx.createMediaStreamSource(mediaStream);
+    const proc = audioCtx.createScriptProcessor(4096,1,1); // deprecated but widely supported
+    proc.onaudioprocess = (e)=>{ const data=e.inputBuffer.getChannelData(0); chunks.push(new Float32Array(data)); };
+    src.connect(proc); proc.connect(audioCtx.destination); procNode=proc; inputNode=src; log('Recording… hold the button','ok');
+  }catch(e){ log('Mic error: '+e.message,'err'); }
+}
+async function stopHold(){
+  try{
+    if(procNode){ procNode.disconnect(); procNode=null; }
+    if(inputNode){ inputNode.disconnect(); inputNode=null; }
+    if(mediaStream){ mediaStream.getTracks().forEach(t=>t.stop()); mediaStream=null; }
+    if(!chunks.length){ log('No audio captured.','warn'); return; }
+    // Join
+    let allLen=0; for(const c of chunks) allLen+=c.length; const mono=new Float32Array(allLen); let off=0; for(const c of chunks){ mono.set(c,off); off+=c.length; }
+    // Downsample to 16k and encode WAV
+    const ds = downsampleFloat32(mono, audioCtx.sampleRate, 16000);
+    const pcm16 = floatTo16PCM(ds);
+    const wav = encodeWAV(pcm16, 16000);
+    wavB64 = b64FromUint8(wav);
+    log('Audio captured ('+Math.round(ds.length/16000)+'s). Sending to Gemini…','ok');
+    await callGemini();
+  }catch(e){ log('Record stop error: '+e.message,'err'); }
+}
+
+// ====== Gemini REST call (image + audio + optional text) ======
+const MODEL = 'models/gemini-1.5-flash';
+async function callGemini(){
+  const key = loadKey(); if(!key){ alert('Add API key first'); return; }
+  const userText = el('textPrompt').value.trim();
+  const parts = [];
+  if(userText) parts.push({text: userText});
+  if(lastFrameB64) parts.push({inline_data:{mime_type:'image/jpeg', data:lastFrameB64}});
+  if(wavB64) parts.push({inline_data:{mime_type:'audio/wav', data:wavB64}});
+  if(parts.length===0){ log('Nothing to send. Share screen or provide text or voice.','warn'); return; }
+
+  const body = { contents: [{ role:'user', parts }] };
+  try{
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${MODEL}:generateContent?key=${encodeURIComponent(key)}`,{
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)
+    });
+    if(!res.ok){ const t=await res.text(); throw new Error('API error: '+t); }
+    const data = await res.json();
+    const text = data?.candidates?.[0]?.content?.parts?.map(p=>p.text).join('\n') || '(no text)';
+    log('Gemini: '+text);
+    speak(text);
+  }catch(e){ log(e.message,'err'); }
+}
+
+// ====== TTS (browser voice) ======
+function speak(text){ try{ window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate=1.0; u.pitch=1.0; speechSynthesis.speak(u);}catch(e){ log('TTS error: '+e.message,'err'); }}
+function stopTTS(){ try{ window.speechSynthesis.cancel(); }catch{} }
+
+// ====== Text send ======
+async function sendText(){ wavB64=null; await callGemini(); }
+
+// ====== UI wiring ======
+window.addEventListener('load',()=>{
+  loadKey();
+  el('saveKey').onclick=saveKey; el('clearKey').onclick=clearKey;
+  el('btnShare').onclick=startScreen; el('btnStopShare').onclick=stopScreen;
+  el('sendText').onclick=sendText; el('stopTTS').onclick=stopTTS;
+
+  const hold = el('holdTalk');
+  let holdTimer; let maxMs=15000; // ~15s cap
+  const start=()=>{ hold.classList.add('active'); startHold(); holdTimer=setTimeout(()=>{ hold.classList.remove('active'); stopHold(); }, maxMs); };
+  const end=()=>{ hold.classList.remove('active'); clearTimeout(holdTimer); stopHold(); };
+  // Mobile friendly press & hold
+  hold.addEventListener('touchstart', e=>{ e.preventDefault(); start(); }, {passive:false});
+  hold.addEventListener('touchend', e=>{ e.preventDefault(); end(); }, {passive:false});
+  hold.addEventListener('mousedown', e=>{ e.preventDefault(); start(); });
+  hold.addEventListener('mouseup', e=>{ e.preventDefault(); end(); });
+});
+</script>
+</body>
+</html>
